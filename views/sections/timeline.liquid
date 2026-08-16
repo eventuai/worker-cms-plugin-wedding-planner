@@ -1,0 +1,126 @@
+<div class="flex items-center justify-between gap-4 mb-4">
+  <div>
+    <a class="inline-block text-xs text-gray-500 mb-1 hover:text-indigo-700" href="{{ weddingHref }}">{{ weddingName }}</a>
+    <h1 class="text-2xl font-bold text-gray-900">{{ "wedding_planner.views.timeline.title" | t }}</h1>
+    <p class="mt-1 text-sm text-gray-500">{{ "wedding_planner.views.timeline.subtitle" | t }}{% if daysToGo != null %} · <span class="font-semibold text-rose-700">{{ daysToGo }} {{ "wedding_planner.views.wedding_dashboard.days_to_go_suffix" | t }}</span>{% endif %}</p>
+  </div>
+  <a class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+     title="{{ "wedding_planner.nav.checklist" | t }}" href="{{ checklistHref }}">{{ "wedding_planner.nav.checklist" | t }}</a>
+</div>
+
+{% if hasTasks == false %}
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-10 text-center text-sm text-gray-400">{{ "wedding_planner.views.timeline.no_tasks" | t }}</div>
+{% else %}
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{{ "wedding_planner.views.timeline.stat_progress" | t }}</p>
+    <p class="text-2xl font-bold text-gray-900">{{ done }} / {{ total }}</p>
+    <p class="text-sm text-gray-500 mb-3">{{ percent }}% {{ "wedding_planner.views.timeline.complete" | t }}</p>
+    <div class="rounded-full bg-gray-100" style="height:8px"><div class="rounded-full" style="height:8px;width:{{ percent }}%;background-color:#059669"></div></div>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{{ "wedding_planner.views.timeline.stat_pace" | t }}</p>
+    <p class="text-2xl font-bold text-gray-900">{{ pace }}</p>
+    <p class="text-sm text-gray-500">{% if monthsLeft > 0 %}{{ "wedding_planner.views.timeline.pace_hint" | t }} · {{ monthsLeft }} {{ "wedding_planner.views.timeline.months_left" | t }}{% else %}{{ "wedding_planner.views.timeline.pace_past" | t }}{% endif %}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{{ "wedding_planner.views.timeline.stat_this_month" | t }}</p>
+    <p class="text-2xl font-bold" style="color:{{ currentColor }}">{{ dueThisMonth }}</p>
+    <p class="text-sm text-gray-500">{{ "wedding_planner.views.timeline.stat_this_month_hint" | t }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{{ "wedding_planner.views.timeline.stat_overdue" | t }}</p>
+    <p class="text-2xl font-bold" style="color:{% if overdue > 0 %}{{ pastColor }}{% else %}#059669{% endif %}">{{ overdue }}</p>
+    <p class="text-sm text-gray-500">{% if overdueHref != blank %}<a class="hover:text-indigo-700" href="{{ overdueHref }}">{{ "wedding_planner.views.timeline.stat_overdue_hint" | t }}</a>{% else %}{{ "wedding_planner.views.timeline.stat_overdue_clear" | t }}{% endif %}</p>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-200">
+    <div>
+      <h2 class="text-lg font-semibold text-gray-900">{{ "wedding_planner.views.timeline.workload_title" | t }}</h2>
+      <p class="mt-1 text-sm text-gray-500">{% if peakMonthLabel != blank %}{{ "wedding_planner.views.timeline.peak_month" | t }}: <span class="font-semibold text-gray-700">{{ peakMonthLabel }}</span> · {{ peakCount }} {{ "wedding_planner.views.timeline.tasks" | t }}{% else %}{{ "wedding_planner.views.timeline.workload_subtitle" | t }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+      <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:10px;background-color:{{ doneColor }}"></span>{{ "wedding_planner.views.timeline.legend_done" | t }}</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:10px;background-color:{{ pastColor }}"></span>{{ "wedding_planner.views.timeline.legend_overdue" | t }}</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:10px;background-color:{{ currentColor }}"></span>{{ "wedding_planner.views.timeline.legend_current" | t }}</span>
+      <span class="inline-flex items-center gap-1"><span class="inline-block rounded-sm" style="width:10px;height:10px;background-color:{{ futureColor }}"></span>{{ "wedding_planner.views.timeline.legend_upcoming" | t }}</span>
+    </div>
+  </div>
+  <div class="overflow-x-auto w-full px-6 py-5">
+    <div style="min-width:{{ columns.size | times: columnWidth }}px">
+      <div class="relative flex items-end gap-1" style="height:{{ chartHeight | plus: 18 }}px">
+        <div class="absolute left-0 right-0" style="bottom:{{ chartHeight }}px;border-top:1px solid #f3f4f6"></div>
+        <div class="absolute left-0 right-0" style="bottom:{{ chartHeight | divided_by: 2 }}px;border-top:1px solid #f3f4f6"></div>
+        {% if showPaceLine %}
+          <div class="absolute left-0 right-0" style="bottom:{{ paceHeight }}px;border-top:1px dashed {{ pastColor }};opacity:.7" title="{{ "wedding_planner.views.timeline.pace_line" | t }}: {{ pace }}"></div>
+        {% endif %}
+        {% for column in columns %}
+          <a class="relative flex flex-col items-center justify-end rounded-sm hover:bg-gray-50" style="flex:1 1 0;min-width:{{ columnWidth }}px;height:{{ chartHeight | plus: 18 }}px" href="{{ column.href }}"
+             title="{{ column.label }} — {{ column.done }}/{{ column.total }}">
+            {% if column.total > 0 %}
+              <span class="text-[10px] font-semibold text-gray-500" style="line-height:14px;height:16px">{{ column.total }}</span>
+            {% else %}
+              <span style="display:block;height:16px"></span>
+            {% endif %}
+            <span class="w-full" style="display:block;background-color:{{ column.remainingColor }};height:{{ column.remainingHeight }}px;border-radius:3px 3px 0 0"></span>
+            <span class="w-full" style="display:block;background-color:{{ doneColor }};height:{{ column.doneHeight }}px"></span>
+          </a>
+        {% endfor %}
+      </div>
+      <div class="flex items-start gap-1" style="border-top:1px solid #e5e7eb;padding-top:6px">
+        {% for column in columns %}
+          <div class="flex flex-col items-center text-center" style="flex:1 1 0;min-width:{{ columnWidth }}px">
+            <span class="text-[10px] {% if column.isCurrent %}font-bold text-gray-900{% else %}text-gray-500{% endif %}">{{ column.shortLabel }}</span>
+            {% if column.yearLabel != blank %}<span class="text-[10px] text-gray-400">{{ column.yearLabel }}</span>{% endif %}
+            {% if column.isWeddingMonth %}<span class="text-[10px] font-semibold" style="color:{{ pastColor }}">{{ "wedding_planner.views.timeline.big_day" | t }}</span>{% elsif column.isCurrent %}<span class="text-[10px] font-semibold" style="color:{{ currentColor }}">{{ "wedding_planner.views.timeline.now" | t }}</span>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-200">
+  <div class="px-6 py-4 border-b border-gray-200">
+    <h2 class="text-lg font-semibold text-gray-900">{{ "wedding_planner.views.timeline.lanes_title" | t }}</h2>
+    <p class="mt-1 text-sm text-gray-500">{{ "wedding_planner.views.timeline.lanes_subtitle" | t }}</p>
+  </div>
+  <div class="overflow-x-auto w-full px-6 py-5">
+    <div style="min-width:{{ columns.size | times: columnWidth | plus: 280 }}px">
+      {% for lane in lanes %}
+        <div class="flex items-center gap-3" style="padding:4px 0">
+          <div class="flex items-center gap-2 shrink-0" style="width:150px">
+            <span class="inline-block rounded-full shrink-0" style="width:8px;height:8px;background-color:{{ lane.color }}"></span>
+            <span class="text-xs text-gray-700 truncate">{{ lane.labelKey | t }}</span>
+          </div>
+          <div class="flex items-center gap-1 flex-1 min-w-0">
+            {% for cell in lane.cells %}
+              <div class="relative flex items-center justify-center" style="flex:1 1 0;min-width:{{ columnWidth }}px;height:26px">
+                {% if cell.lineLeft %}<span class="absolute" style="left:0;right:50%;top:50%;height:2px;background-color:{{ lane.color }};opacity:.25"></span>{% endif %}
+                {% if cell.lineRight %}<span class="absolute" style="left:50%;right:0;top:50%;height:2px;background-color:{{ lane.color }};opacity:.25"></span>{% endif %}
+                {% if cell.total > 0 %}
+                  <a class="relative rounded-full" style="display:block;width:{{ cell.size }}px;height:{{ cell.size }}px;background-color:{% if cell.filled %}{{ lane.color }}{% else %}#ffffff{% endif %};border:2px solid {{ lane.color }}" href="{{ cell.href }}" title="{{ cell.label }}"></a>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="flex items-center gap-2 shrink-0 justify-end" style="width:110px">
+            <div class="rounded-full bg-gray-100" style="height:6px;width:52px"><div class="rounded-full" style="height:6px;width:{{ lane.percent }}%;background-color:{{ lane.color }}"></div></div>
+            <span class="text-[11px] text-gray-500 whitespace-nowrap">{{ lane.done }}/{{ lane.total }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center gap-4 px-6 py-3 border-t border-gray-100 text-xs text-gray-500">
+    <span class="inline-flex items-center gap-1"><span class="inline-block rounded-full" style="width:12px;height:12px;background-color:#9ca3af"></span>{{ "wedding_planner.views.timeline.legend_all_done" | t }}</span>
+    <span class="inline-flex items-center gap-1"><span class="inline-block rounded-full" style="width:12px;height:12px;background-color:#ffffff;border:2px solid #9ca3af"></span>{{ "wedding_planner.views.timeline.legend_open" | t }}</span>
+    <span>{{ "wedding_planner.views.timeline.legend_size" | t }}</span>
+    {% if undatedHref != blank %}<a class="text-indigo-600 hover:text-indigo-800" href="{{ undatedHref }}">{{ undated }} {{ "wedding_planner.views.timeline.undated" | t }}</a>{% endif %}
+  </div>
+</div>
+
+{% endif %}

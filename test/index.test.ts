@@ -475,3 +475,162 @@ describe('rundown', () => {
     expect(data.items.map((item) => item.name)).toEqual(['Makeup', 'Banquet']);
   });
 });
+
+describe('timeline', () => {
+  /** A wedding on 2027-05-15 with tasks spread across the countdown months. */
+  function timelineFixture() {
+    const cms = cmsStub();
+    const wedding = cms.insert({ page_type: 'wedding', name: 'Miriam & Colin', start: '2027-05-15T00:00', lect: {} });
+    const task = (name: string, category: string, due: string, done = '') => cms.insert({
+      page_type: 'wedding_task',
+      name,
+      lect: { category, due, done, _pointers: { wedding: String(wedding.id) } },
+    });
+    task('Book venue', 'venue', '2026-05', 'yes');
+    task('Book photographer', 'photo', '2026-08', 'yes');
+    task('Book makeup', 'beauty', '2026-08', '');
+    task('Order gown', 'gown', '2026-11', '');
+    task('Order rings', 'rings', '2026-11', '');
+    task('Fit gown', 'gown', '2026-11', '');
+    task('Send invitations', 'services', '2027-03', '');
+    task('Collect gown', 'gown', '2027-05', '');
+    task('Someday', 'others', '', '');
+    return { cms, wedding };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('summarizes workload, pace and overdue work against today', async () => {
+    const { cms, wedding } = timelineFixture();
+    vi.useFakeTimers();
+    // Nov 2026: May and Aug 2026 are behind us, Nov 2026 is the current month.
+    vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
+
+    const response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/timeline`), env());
+    expect(response.status).toBe(200);
+    const data = await response.clone().json() as Record<string, unknown>;
+
+    expect(data.total).toBe(9);
+    expect(data.done).toBe(2);
+    expect(data.remaining).toBe(7);
+    expect(data.overdue).toBe(1);        // Book makeup, Aug 2026
+    expect(data.dueThisMonth).toBe(3);   // the three Nov 2026 tasks
+    expect(data.undated).toBe(1);        // Someday, no due month
+    expect(data.monthsLeft).toBe(7);     // Nov 2026 → May 2027 inclusive
+    expect(data.pace).toBe(1);           // ceil(7 / 7)
+    expect(data.peakMonth).toBe('2026-11');
+    expect(data.peakCount).toBe(3);
+    expect(cms.calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('plots one column per month from the first task through the wedding month', async () => {
+    const { wedding } = timelineFixture();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
+
+    const response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/timeline`), env());
+    const data = await response.clone().json() as {
+      columns: Array<{ month: string; total: number; done: number; phase: string; isCurrent: boolean; isWeddingMonth: boolean; href: string }>;
+    };
+
+    // May 2026 → May 2027 inclusive, with the empty months kept as gaps.
+    expect(data.columns).toHaveLength(13);
+    expect(data.columns[0].month).toBe('2026-05');
+    expect(data.columns[12].month).toBe('2027-05');
+    // Five months carry tasks; the other eight stay on the axis as visible gaps.
+    expect(data.columns.filter((column) => column.total === 0)).toHaveLength(8);
+
+    const may2026 = data.columns[0];
+    expect(may2026).toMatchObject({ total: 1, done: 1, phase: 'past' });
+    const nov2026 = data.columns.find((column) => column.month === '2026-11')!;
+    expect(nov2026).toMatchObject({ total: 3, done: 0, phase: 'current', isCurrent: true });
+    const bigDay = data.columns[12];
+    expect(bigDay).toMatchObject({ phase: 'future', isWeddingMonth: true });
+    expect(bigDay.href).toBe(`/admin/plugins/wedding-planner/weddings/${wedding.id}/checklist?month=2027-05`);
+  });
+
+  it('builds one swimlane per category with a continuous span', async () => {
+    const { wedding } = timelineFixture();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
+
+    const response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/timeline`), env());
+    const data = await response.clone().json() as {
+      columns: Array<{ month: string }>;
+      lanes: Array<{ labelKey: string; total: number; done: number; percent: number; cells: Array<{ total: number; lineLeft: boolean; lineRight: boolean; filled: boolean; href: string }> }>;
+    };
+
+    // Catalog order, and only categories that actually carry tasks.
+    expect(data.lanes.map((lane) => lane.labelKey)).toEqual([
+      'wedding_planner.categories.gown',
+      'wedding_planner.categories.photo',
+      'wedding_planner.categories.beauty',
+      'wedding_planner.categories.venue',
+      'wedding_planner.categories.rings',
+      'wedding_planner.categories.services',
+      'wedding_planner.categories.others',
+    ]);
+
+    const gown = data.lanes[0];
+    expect(gown).toMatchObject({ total: 3, done: 0, percent: 0 });
+    // Gown runs Nov 2026 (index 6) → May 2027 (index 12); the span joins across the gap.
+    expect(gown.cells[6]).toMatchObject({ total: 2, lineLeft: false, lineRight: true });
+    expect(gown.cells[9]).toMatchObject({ total: 0, lineLeft: true, lineRight: true });
+    expect(gown.cells[12]).toMatchObject({ total: 1, lineLeft: true, lineRight: false });
+    expect(gown.cells[0]).toMatchObject({ total: 0, lineLeft: false, lineRight: false });
+    expect(gown.cells[12].href).toBe(`/admin/plugins/wedding-planner/weddings/${wedding.id}/checklist?month=2027-05&cat=gown`);
+
+    // A fully-completed category month renders as a solid dot.
+    const venue = data.lanes.find((lane) => lane.labelKey.endsWith('.venue'))!;
+    expect(venue.cells[0]).toMatchObject({ total: 1, filled: true });
+    // The undated task contributes to its category total but to no cell.
+    const others = data.lanes.find((lane) => lane.labelKey.endsWith('.others'))!;
+    expect(others.total).toBe(1);
+    expect(others.cells.every((cell) => cell.total === 0)).toBe(true);
+  });
+
+  it('renders the chart, the lanes and the empty state', async () => {
+    const { wedding } = timelineFixture();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-10T00:00:00Z'));
+
+    const html = await renderedText(await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/timeline`), env()));
+    expect(html).toContain('Workload by month');
+    expect(html).toContain('Workstreams');
+    expect(html).toContain('Busiest month');
+    expect(html).toContain('Gown &amp; attire');
+    expect(html).toContain('checklist?month=2026-11');
+    expect(html).not.toContain('&amp;amp;');
+
+    const cms = cmsStub();
+    const bare = cms.insert({ page_type: 'wedding', name: 'W', start: '2027-05-15T00:00', lect: {} });
+    const empty = await renderedText(await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${bare.id}/timeline`), env()));
+    expect(empty).toContain('No checklist tasks yet');
+    expect(empty).not.toContain('Workload by month');
+  });
+
+  it('filters the checklist to one month, and to the undated bucket', async () => {
+    const { wedding } = timelineFixture();
+    const base = `/__plugin/admin/weddings/${wedding.id}/checklist`;
+
+    let response = await plugin.fetch(adminRequest(`${base}?month=2026-11`), env());
+    let data = await response.clone().json() as { groups: Array<{ label: string; tasks: Array<{ name: string }> }>; taskTotal: number; monthFilterLabel: string };
+    expect(data.groups).toHaveLength(1);
+    expect(data.groups[0].tasks.map((task) => task.name).sort()).toEqual(['Fit gown', 'Order gown', 'Order rings']);
+    expect(data.monthFilterLabel).toBe('Nov 2026');
+    // The header progress still counts the whole checklist, not the filtered slice.
+    expect(data.taskTotal).toBe(9);
+
+    response = await plugin.fetch(adminRequest(`${base}?month=none`), env());
+    data = await response.clone().json() as typeof data;
+    expect(data.groups[0].tasks.map((task) => task.name)).toEqual(['Someday']);
+
+    // The month rides along in the edit-form back link, and an invalid one is dropped.
+    response = await plugin.fetch(adminRequest(`${base}?month=nonsense`), env());
+    const loose = await response.clone().json() as { groups: unknown[]; monthFilter: string };
+    expect(loose.monthFilter).toBe('');
+    expect(loose.groups.length).toBeGreaterThan(1);
+  });
+});

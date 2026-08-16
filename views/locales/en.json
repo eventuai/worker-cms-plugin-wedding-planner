@@ -9,6 +9,7 @@
   "wedding_planner": {
     "nav": {
       "weddings_back": "← Weddings",
+      "timeline": "Timeline",
       "checklist": "Checklist",
       "budget": "Budget",
       "rundown": "Rundown"
@@ -91,6 +92,39 @@
         "view_all": "View checklist",
         "no_upcoming": "No upcoming tasks — everything is done!"
       },
+      "timeline": {
+        "title": "Timeline",
+        "subtitle": "The whole picture — how much work lands in each month, and where it sits.",
+        "no_tasks": "No checklist tasks yet, so there is nothing to plot. Add tasks to see the timeline.",
+        "complete": "complete",
+        "tasks": "tasks",
+        "stat_progress": "Progress",
+        "stat_pace": "Pace needed",
+        "pace_hint": "tasks per month to stay on track",
+        "pace_past": "tasks still open after the big day",
+        "months_left": "months left",
+        "stat_this_month": "Due this month",
+        "stat_this_month_hint": "tasks to finish this month",
+        "stat_overdue": "Overdue",
+        "stat_overdue_hint": "tasks past their month — review",
+        "stat_overdue_clear": "nothing is behind schedule",
+        "workload_title": "Workload by month",
+        "workload_subtitle": "Each column is a month of the countdown. Click one to open that month in the checklist.",
+        "peak_month": "Busiest month",
+        "pace_line": "Pace needed",
+        "legend_done": "Done",
+        "legend_overdue": "Overdue",
+        "legend_current": "This month",
+        "legend_upcoming": "Upcoming",
+        "big_day": "Big day",
+        "now": "Now",
+        "lanes_title": "Workstreams",
+        "lanes_subtitle": "When each part of the wedding is active, and how far along it is.",
+        "legend_all_done": "All done that month",
+        "legend_open": "Still open",
+        "legend_size": "Dot size = number of tasks",
+        "undated": "tasks have no month yet"
+      },
       "wedding_delete": {
         "back": "← Back",
         "title": "Delete",
@@ -119,7 +153,8 @@
         "delete_task": "Delete task",
         "no_tasks": "No tasks match this filter.",
         "all_categories": "All categories",
-        "no_due_month": "No month set"
+        "no_due_month": "No month set",
+        "clear_month": "Clear month filter"
       },
       "task_form": {
         "back": "← Checklist",

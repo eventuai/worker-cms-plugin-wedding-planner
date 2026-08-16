@@ -9,6 +9,7 @@
   "wedding_planner": {
     "nav": {
       "weddings_back": "← 婚禮",
+      "timeline": "進度總覽",
       "checklist": "倒數日程",
       "budget": "婚禮預算",
       "rundown": "Rundown"
@@ -91,6 +92,39 @@
         "view_all": "查看倒數日程",
         "no_upcoming": "沒有待辦事項——全部完成！"
       },
+      "timeline": {
+        "title": "進度總覽",
+        "subtitle": "全局視圖 — 每個月有多少工作，以及目前的位置。",
+        "no_tasks": "還沒有清單事項，暫時無法生成圖表。加入事項後即可查看進度總覽。",
+        "complete": "已完成",
+        "tasks": "項",
+        "stat_progress": "整體進度",
+        "stat_pace": "所需進度",
+        "pace_hint": "每月需完成的事項數",
+        "pace_past": "婚期後仍未完成的事項",
+        "months_left": "個月",
+        "stat_this_month": "本月到期",
+        "stat_this_month_hint": "本月需完成的事項",
+        "stat_overdue": "已逾期",
+        "stat_overdue_hint": "已過月份仍未完成 — 請檢視",
+        "stat_overdue_clear": "一切按計劃進行",
+        "workload_title": "每月工作量",
+        "workload_subtitle": "每一欄代表倒數中的一個月。點擊可在清單中查看該月。",
+        "peak_month": "最忙月份",
+        "pace_line": "所需進度",
+        "legend_done": "已完成",
+        "legend_overdue": "已逾期",
+        "legend_current": "本月",
+        "legend_upcoming": "未來",
+        "big_day": "婚期",
+        "now": "現在",
+        "lanes_title": "工作分項",
+        "lanes_subtitle": "婚禮各個部分在哪些月份進行，以及完成進度。",
+        "legend_all_done": "該月全部完成",
+        "legend_open": "仍未完成",
+        "legend_size": "圓點大小 = 事項數量",
+        "undated": "項事項尚未設定月份"
+      },
       "wedding_delete": {
         "back": "← 返回",
         "title": "刪除",
@@ -119,7 +153,8 @@
         "delete_task": "刪除事項",
         "no_tasks": "沒有符合篩選的事項。",
         "all_categories": "所有分類",
-        "no_due_month": "未設定月份"
+        "no_due_month": "未設定月份",
+        "clear_month": "清除月份篩選"
       },
       "task_form": {
         "back": "← 倒數日程",

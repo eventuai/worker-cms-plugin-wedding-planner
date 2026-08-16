@@ -31,6 +31,7 @@ import {
   type ScopeKey,
 } from './catalog';
 import { adminView } from './templates/views';
+import { summarize } from './timeline';
 import { redirect } from '@lionrockjs/worker-cms-plugin';
 import type { WeddingAdminAccess } from './permissions';
 
@@ -273,6 +274,7 @@ export function weddingHeader(ctx: WeddingContext): Record<string, unknown> {
     weddingDate: ctx.date,
     daysToGo: ctx.daysToGo !== null && ctx.daysToGo >= 0 ? ctx.daysToGo : null,
     weddingHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}`,
+    timelineHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/timeline`,
     checklistHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/checklist`,
     budgetHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/budget`,
     rundownHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/rundown`,
@@ -301,6 +303,7 @@ export async function weddingDashboard(
   ]);
 
   const doneCount = tasks.filter((task) => isYes(task.lect, 'done')).length;
+  const summary = summarize(tasks, ctx.date);
   const totalBudget = money(ctx.wedding.lect, 'budget_total')
     || budgetItems.reduce((sum, item) => sum + money(item.lect, 'budget'), 0);
   const totalPaid = budgetItems.reduce((sum, item) => sum + money(item.lect, 'paid'), 0);
@@ -332,6 +335,10 @@ export async function weddingDashboard(
     budgetRemaining: formatMoney(Math.max(0, totalBudget - totalPaid)),
     budgetPercent: totalBudget > 0 ? Math.min(100, Math.round((totalPaid / totalBudget) * 100)) : 0,
     rundownCount: rundownItems.length,
+    pace: summary.pace,
+    monthsLeft: summary.monthsLeft,
+    peakMonthLabel: summary.peakMonth ? monthLabel(summary.peakMonth) : '',
+    peakCount: summary.peakCount,
     upcoming,
   }, jsonOnly);
 }

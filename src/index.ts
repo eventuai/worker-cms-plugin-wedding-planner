@@ -42,6 +42,7 @@ import {
   updateBudgetItem,
   updateBudgetTotal,
 } from './budget';
+import { timelineView } from './timeline';
 import {
   createRundownItem,
   deleteRundownItem,
@@ -184,6 +185,9 @@ async function handleAdmin(request: Request, env: PluginEnv, url: URL): Promise<
       if (post) return await deleteWedding(cms, weddingId);
       return await deleteWeddingForm(cms, env.VIEWS, weddingId, jsonOnly);
     }
+
+    // Read-only project view; the shared canView gate above is enough.
+    if (sub === 'timeline') return await timelineView(cms, env.VIEWS, weddingId, url, jsonOnly, access);
 
     if (sub === 'checklist') {
       const third = segments[3] ?? '';

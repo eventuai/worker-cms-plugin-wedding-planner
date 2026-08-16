@@ -33,13 +33,26 @@ interface ChecklistFilters {
   view: ViewMode;
   state: StateFilter;
   category: string;
+  /** `YYYY-MM`, the literal `none` for undated tasks, or blank for every month. */
+  month: string;
 }
 
 function filtersFromUrl(url: URL): ChecklistFilters {
   const view = url.searchParams.get('view') === 'category' ? 'category' : 'date';
   const stateParam = url.searchParams.get('state');
   const state: StateFilter = stateParam === 'done' || stateParam === 'todo' ? stateParam : 'all';
-  return { view, state, category: url.searchParams.get('cat') ?? '' };
+  return {
+    view,
+    state,
+    category: url.searchParams.get('cat') ?? '',
+    month: monthFilter(url.searchParams.get('month')),
+  };
+}
+
+/** Only a real month or the undated bucket survives; anything else is ignored. */
+function monthFilter(value: string | null): string {
+  const month = (value ?? '').trim();
+  return month === 'none' || /^\d{4}-\d{2}$/.test(month) ? month : '';
 }
 
 function checklistQuery(filters: ChecklistFilters): string {
@@ -47,6 +60,7 @@ function checklistQuery(filters: ChecklistFilters): string {
   if (filters.view !== 'date') params.set('view', filters.view);
   if (filters.state !== 'all') params.set('state', filters.state);
   if (filters.category) params.set('cat', filters.category);
+  if (filters.month) params.set('month', filters.month);
   const query = params.toString();
   return query ? `?${query}` : '';
 }
@@ -110,6 +124,10 @@ export async function checklistView(
     if (filters.state === 'done' && !isYes(task.lect, 'done')) return false;
     if (filters.state === 'todo' && isYes(task.lect, 'done')) return false;
     if (filters.category && (attr(task.lect, 'category') || 'others') !== filters.category) return false;
+    if (filters.month) {
+      const due = attr(task.lect, 'due');
+      if (filters.month === 'none' ? due !== '' : due !== filters.month) return false;
+    }
     return true;
   });
 
@@ -127,9 +145,14 @@ export async function checklistView(
     reorderAction: canEdit && filters.view === 'date' ? CMS_BATCH_WEIGHT_ACTION : '',
     taskDone: doneCount,
     taskTotal: tasks.length,
+    timelineHref: `${ADMIN_BASE}/weddings/${weddingId}/timeline`,
     viewMode: filters.view,
     stateFilter: filters.state,
     categoryFilter: filters.category,
+    monthFilter: filters.month,
+    monthFilterLabel: filters.month === 'none' ? '' : monthLabel(filters.month),
+    monthFilterLabelKey: filters.month === 'none' ? 'wedding_planner.views.checklist.no_due_month' : '',
+    clearMonthHref: checklistHref(weddingId, { ...filters, month: '' }),
     viewDateHref: checklistHref(weddingId, { ...filters, view: 'date' }),
     viewCategoryHref: checklistHref(weddingId, { ...filters, view: 'category' }),
     stateHrefs: {
