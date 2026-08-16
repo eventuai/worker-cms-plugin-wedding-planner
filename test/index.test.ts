@@ -193,12 +193,12 @@ describe('plugin contract', () => {
       id: 'wedding-planner',
       nav: [{ label: 'Weddings', href: 'weddings', roles: ['admin', 'editor', 'moderator'] }],
       permissions: [
-        { value: 'wedding-planner:view', label: 'Wedding planner: view weddings, checklists, budgets and rundowns' },
-        { value: 'wedding-planner:write', label: 'Wedding planner: create and edit weddings, checklists, budgets and rundowns' },
+        { value: 'wedding-planner:view', label: 'Wedding planner: view weddings, teams, checklists, budgets and rundowns' },
+        { value: 'wedding-planner:write', label: 'Wedding planner: create and edit weddings, teams, checklists, budgets and rundowns' },
       ],
     });
     const blueprint = (manifest.contentTypes as { blueprint: Record<string, unknown> }).blueprint;
-    expect(Object.keys(blueprint)).toEqual(['wedding', 'wedding_task', 'budget_item', 'rundown_item']);
+    expect(Object.keys(blueprint)).toEqual(['wedding', 'wedding_task', 'wedding_member', 'budget_item', 'rundown_item']);
   });
 
   it('rejects admin calls without the plugin secret', async () => {
@@ -325,6 +325,7 @@ describe('weddings', () => {
   it('cascade-deletes a wedding and its children', async () => {
     const cms = cmsStub();
     const wedding = cms.insert({ page_type: 'wedding', name: 'W', start: '2099-05-15T00:00', lect: {} });
+    cms.insert({ page_type: 'wedding_member', name: 'Planner', lect: { _pointers: { wedding: String(wedding.id) } } });
     cms.insert({ page_type: 'wedding_task', name: 'T', lect: { _pointers: { wedding: String(wedding.id) } } });
     cms.insert({ page_type: 'budget_item', name: 'B', lect: { _pointers: { wedding: String(wedding.id) } } });
     cms.insert({ page_type: 'rundown_item', name: 'R', lect: { _pointers: { wedding: String(wedding.id) } } });
@@ -384,7 +385,93 @@ describe('checklist', () => {
     expect(response.status).toBe(302);
     const task = [...cms.pages.values()].find((page) => page.page_type === 'wedding_task');
     expect(task).toBeDefined();
-    expect(task!.lect).toMatchObject({ category: 'bigday', due: '2027-04', due_day: '12', time: '10:30', vendor: 'Florist Co', notes: 'peonies', done: '' });
+    // `notes` is a translatable blueprint field, so it is stored as a language map.
+    expect(task!.lect).toMatchObject({ category: 'bigday', due: '2027-04', due_day: '12', time: '10:30', vendor: 'Florist Co', notes: { en: 'peonies' }, done: '' });
+  });
+
+  it('assigns tasks to wedding team members and filters by owner', async () => {
+    const cms = cmsStub();
+    const wedding = cms.insert({ page_type: 'wedding', name: 'W', start: '2027-05-15T00:00', lect: {} });
+    const member = cms.insert({
+      page_type: 'wedding_member',
+      name: 'Alice',
+      lect: { role: 'bridesmaid', _pointers: { wedding: String(wedding.id) } },
+    });
+    const wrongWeddingMember = cms.insert({
+      page_type: 'wedding_member',
+      name: 'Wrong wedding',
+      lect: { role: 'planner', _pointers: { wedding: '999' } },
+    });
+
+    let response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist/new`, form({
+      name: 'Prepare welcome table',
+      category: 'bigday',
+      recommended_role: 'bridesmaid',
+      assignee: String(member.id),
+    })), env());
+    expect(response.status).toBe(302);
+    const task = [...cms.pages.values()].find((page) => page.page_type === 'wedding_task')!;
+    expect(task.lect.recommended_role).toBe('bridesmaid');
+    expect((task.lect._pointers as Record<string, string>)).toMatchObject({ wedding: String(wedding.id), assignee: String(member.id) });
+
+    response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist?owner=${member.id}`), env());
+    const data = await response.clone().json() as { groups: Array<{ tasks: Array<{ name: string; assigneeName: string }> }> };
+    expect(data.groups.flatMap((group) => group.tasks)).toEqual([
+      expect.objectContaining({ name: 'Prepare welcome table', assigneeName: 'Alice' }),
+    ]);
+    expect(await renderedText(response)).toContain('Assigned to Alice');
+
+    response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist/new`, form({
+      name: 'Must remain unassigned',
+      category: 'others',
+      recommended_role: 'couple',
+      assignee: String(wrongWeddingMember.id),
+    })), env());
+    expect(response.status).toBe(302);
+    const unassigned = [...cms.pages.values()].find((page) => page.name === 'Must remain unassigned')!;
+    expect((unassigned.lect._pointers as Record<string, string>).assignee).toBe('');
+  });
+});
+
+describe('wedding team', () => {
+  it('creates members from suggested roles and reports their assigned work', async () => {
+    const cms = cmsStub();
+    const wedding = cms.insert({ page_type: 'wedding', name: 'W', start: '2027-05-15T00:00', lect: {} });
+
+    let response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/team/new`, form({
+      name: 'Maya',
+      role: 'maid_of_honor',
+      email: 'maya@example.com',
+      responsibilities: 'Lead the bridal party',
+    })), env());
+    expect(response.status).toBe(302);
+    const member = [...cms.pages.values()].find((page) => page.page_type === 'wedding_member')!;
+    expect(member.lect).toMatchObject({ role: 'maid_of_honor', email: 'maya@example.com', responsibilities: { en: 'Lead the bridal party' } });
+
+    cms.insert({
+      page_type: 'wedding_task',
+      name: 'Dress fitting',
+      lect: { done: '', _pointers: { wedding: String(wedding.id), assignee: String(member.id) } },
+    });
+    response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/team`), env());
+    const data = await response.clone().json() as { members: Array<{ name: string; taskOpen: number; taskTotal: number }>; suggestions: unknown[] };
+    expect(data.members).toEqual([expect.objectContaining({ name: 'Maya', taskOpen: 1, taskTotal: 1 })]);
+    expect(data.suggestions).toHaveLength(11);
+    const html = await renderedText(response);
+    expect(html).toContain('Maid of honor');
+    expect(html).toContain('Suggested wedding-project roles');
+  });
+
+  it('does not delete a member while tasks are assigned', async () => {
+    const cms = cmsStub();
+    const wedding = cms.insert({ page_type: 'wedding', name: 'W', start: '2027-05-15T00:00', lect: {} });
+    const member = cms.insert({ page_type: 'wedding_member', name: 'Alex', lect: { role: 'best_man', _pointers: { wedding: String(wedding.id) } } });
+    cms.insert({ page_type: 'wedding_task', name: 'Cars', lect: { _pointers: { wedding: String(wedding.id), assignee: String(member.id) } } });
+
+    const response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/team/${member.id}/delete`, { method: 'POST' }), env());
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toContain('wedding_planner.flash.member_in_use');
+    expect(cms.pages.has(member.id)).toBe(true);
   });
 });
 
@@ -632,5 +719,46 @@ describe('timeline', () => {
     const loose = await response.clone().json() as { groups: unknown[]; monthFilter: string };
     expect(loose.monthFilter).toBe('');
     expect(loose.groups.length).toBeGreaterThan(1);
+  });
+});
+
+describe('translatable lect fields', () => {
+  it('reads and writes notes as a language map, keeping other translations', async () => {
+    const cms = cmsStub();
+    const wedding = cms.insert({ page_type: 'wedding', name: 'W', start: '2027-05-15T00:00', lect: {} });
+    // What the host's blueprint seeding actually leaves on a fresh page: an
+    // empty language map, which `attr()` would stringify as "[object Object]".
+    const task = cms.insert({
+      page_type: 'wedding_task',
+      name: 'Book venue',
+      lect: { category: 'venue', due: '2027-01', done: '', notes: { 'zh-hant': '' }, _pointers: { wedding: String(wedding.id) } },
+    });
+
+    let response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist`), env());
+    let html = await renderedText(response);
+    expect(html).not.toContain('[object Object]');
+    const data = await response.clone().json() as { groups: Array<{ tasks: Array<{ notes: string }> }> };
+    expect(data.groups[0].tasks[0].notes).toBe('');
+
+    // Saving notes fills the English slot without dropping the other language.
+    response = await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist/${task.id}`, form({
+      name: 'Book venue',
+      category: 'venue',
+      due: '2027-01',
+      notes: 'deposit paid',
+    })), env());
+    expect(response.status).toBe(302);
+    expect(cms.pages.get(task.id)!.lect.notes).toEqual({ 'zh-hant': '', en: 'deposit paid' });
+
+    html = await renderedText(await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist`), env()));
+    expect(html).toContain('deposit paid');
+    expect(html).not.toContain('[object Object]');
+
+    // A page whose notes only exist in another language falls back to it rather
+    // than printing the object.
+    cms.pages.get(task.id)!.lect.notes = { 'zh-hant': '已付訂金' };
+    html = await renderedText(await plugin.fetch(adminRequest(`/__plugin/admin/weddings/${wedding.id}/checklist`), env()));
+    expect(html).toContain('已付訂金');
+    expect(html).not.toContain('[object Object]');
   });
 });

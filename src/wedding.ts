@@ -15,6 +15,7 @@ import {
   money,
   monthLabel,
   monthMinus,
+  pointer,
   weddingDate,
   type CmsPage,
   type CmsPageInput,
@@ -34,6 +35,7 @@ import { adminView } from './templates/views';
 import { summarize } from './timeline';
 import { redirect } from '@lionrockjs/worker-cms-plugin';
 import type { WeddingAdminAccess } from './permissions';
+import { recommendedRoleForCategory } from './roles';
 
 export type SeedLanguage = 'en' | 'zh';
 
@@ -173,6 +175,7 @@ export async function seedChecklist(
       _type: 'wedding_task',
       name: { en: seedName(template, language) },
       category: template.category,
+      recommended_role: template.recommendedRole ?? recommendedRoleForCategory(template.category),
       due: monthMinus(date, template.offset),
       done: '',
       _pointers: { wedding: String(weddingId) },
@@ -278,6 +281,7 @@ export function weddingHeader(ctx: WeddingContext): Record<string, unknown> {
     checklistHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/checklist`,
     budgetHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/budget`,
     rundownHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/rundown`,
+    teamHref: `${ADMIN_BASE}/weddings/${ctx.wedding.id}/team`,
     weddingsHref: `${ADMIN_BASE}/weddings`,
   };
 }
@@ -296,8 +300,9 @@ export async function weddingDashboard(
   if (!ctx) return new Response('not found', { status: 404 });
   const canEdit = access?.canEdit ?? true;
 
-  const [tasks, budgetItems, rundownItems] = await Promise.all([
+  const [tasks, members, budgetItems, rundownItems] = await Promise.all([
     listByWedding(cms, 'wedding_task', weddingId),
+    listByWedding(cms, 'wedding_member', weddingId),
     listByWedding(cms, 'budget_item', weddingId),
     listByWedding(cms, 'rundown_item', weddingId),
   ]);
@@ -318,6 +323,8 @@ export async function weddingDashboard(
       dueLabel: monthLabel(attr(task.lect, 'due')),
       categoryLabelKey: `wedding_planner.categories.${attr(task.lect, 'category') || 'others'}`,
       categoryColor: categoryColor(attr(task.lect, 'category')),
+      recommendedRoleLabelKey: `wedding_planner.roles.${attr(task.lect, 'recommended_role') || recommendedRoleForCategory(attr(task.lect, 'category'))}.label`,
+      assigneeName: members.find((member) => String(member.id) === pointer(task.lect, 'assignee'))?.name ?? '',
     }));
 
   return adminView(views, ctx.wedding.name, 'wedding-dashboard', {
@@ -335,6 +342,8 @@ export async function weddingDashboard(
     budgetRemaining: formatMoney(Math.max(0, totalBudget - totalPaid)),
     budgetPercent: totalBudget > 0 ? Math.min(100, Math.round((totalPaid / totalBudget) * 100)) : 0,
     rundownCount: rundownItems.length,
+    memberCount: members.length,
+    unassignedTaskCount: tasks.filter((task) => !isYes(task.lect, 'done') && !pointer(task.lect, 'assignee')).length,
     pace: summary.pace,
     monthsLeft: summary.monthsLeft,
     peakMonthLabel: summary.peakMonth ? monthLabel(summary.peakMonth) : '',
@@ -348,8 +357,9 @@ export async function weddingDashboard(
 export async function deleteWeddingForm(cms: CmsClient, views: Fetcher, weddingId: number, jsonOnly = false): Promise<Response> {
   const ctx = await weddingContext(cms, weddingId);
   if (!ctx) return new Response('not found', { status: 404 });
-  const [tasks, budgetItems, rundownItems] = await Promise.all([
+  const [tasks, members, budgetItems, rundownItems] = await Promise.all([
     listByWedding(cms, 'wedding_task', weddingId),
+    listByWedding(cms, 'wedding_member', weddingId),
     listByWedding(cms, 'budget_item', weddingId),
     listByWedding(cms, 'rundown_item', weddingId),
   ]);
@@ -357,6 +367,7 @@ export async function deleteWeddingForm(cms: CmsClient, views: Fetcher, weddingI
     ...weddingHeader(ctx),
     action: `${ADMIN_BASE}/weddings/${weddingId}/delete`,
     taskCount: tasks.length,
+    memberCount: members.length,
     budgetCount: budgetItems.length,
     rundownCount: rundownItems.length,
   }, jsonOnly);
@@ -376,6 +387,7 @@ export async function deleteWedding(cms: CmsClient, weddingId: number): Promise<
   // trashes them server-side; the collections are small (≤ a few hundred pages).
   const selector = { pointerKey: 'wedding', pointerValue: String(weddingId) } as const;
   await cms.deleteChildren(selector, 'wedding_task');
+  await cms.deleteChildren(selector, 'wedding_member');
   await cms.deleteChildren(selector, 'budget_item');
   await cms.deleteChildren(selector, 'rundown_item');
   await cms.remove(weddingId);

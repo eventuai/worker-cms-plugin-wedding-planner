@@ -4,13 +4,15 @@
 
 import {
   ADMIN_BASE,
-  CmsClient,
   attr,
+  CmsClient,
   compareByWeightThenName,
   formatMoney,
   listByWedding,
+  localized,
+  localizedInput,
   money,
-  type CmsPage,
+  type CmsPage
 } from './cms';
 import { CATEGORIES, categoryColor } from './catalog';
 import { adminView } from './templates/views';
@@ -46,7 +48,7 @@ function budgetRow(item: CmsPage, weddingId: number, canEdit: boolean): BudgetRo
     budget: formatMoney(budget),
     paid: formatMoney(paid),
     unpaid: formatMoney(Math.max(0, budget - paid)),
-    notes: attr(item.lect, 'notes'),
+    notes: localized(item.lect, 'notes'),
     editHref: canEdit ? base : '',
     deleteAction: canEdit ? `${base}/delete` : '',
   };
@@ -156,7 +158,7 @@ export async function budgetItemForm(
     name: item?.name ?? '',
     budget: item ? attr(item.lect, 'budget') : '',
     paid: item ? attr(item.lect, 'paid') : '',
-    notes: item ? attr(item.lect, 'notes') : '',
+    notes: item ? localized(item.lect, 'notes') : '',
     categories: categoryOptions(item ? attr(item.lect, 'category') || 'others' : ''),
   }, jsonOnly);
 }
@@ -179,7 +181,7 @@ export async function createBudgetItem(request: Request, cms: CmsClient, wedding
       category: formText(form, 'category') || 'others',
       budget: formMoney(form, 'budget'),
       paid: formMoney(form, 'paid'),
-      notes: formText(form, 'notes'),
+      notes: localizedInput(undefined, 'notes', formText(form, 'notes')),
       _pointers: { wedding: String(weddingId) },
     },
   });
@@ -200,7 +202,7 @@ export async function updateBudgetItem(request: Request, cms: CmsClient, wedding
       category: formText(form, 'category') || 'others',
       budget: formMoney(form, 'budget'),
       paid: formMoney(form, 'paid'),
-      notes: formText(form, 'notes'),
+      notes: localizedInput(item.lect, 'notes', formText(form, 'notes')),
     },
   });
 

@@ -5,11 +5,13 @@
 
 import {
   ADMIN_BASE,
-  CmsClient,
   attr,
+  CmsClient,
   compareByWeightThenName,
   listByWedding,
-  type CmsPage,
+  localized,
+  localizedInput,
+  type CmsPage
 } from './cms';
 import { adminView } from './templates/views';
 import { redirect } from '@lionrockjs/worker-cms-plugin';
@@ -58,7 +60,7 @@ export async function rundownView(
       time: attr(item.lect, 'time'),
       name: item.name,
       owner: attr(item.lect, 'owner'),
-      notes: attr(item.lect, 'notes'),
+      notes: localized(item.lect, 'notes'),
       editHref: canEdit ? `${base}/${item.id}` : '',
       deleteAction: canEdit ? `${base}/${item.id}/delete` : '',
     })),
@@ -104,7 +106,7 @@ export async function rundownItemForm(
     name: item?.name ?? '',
     time: item ? attr(item.lect, 'time') : '',
     owner: item ? attr(item.lect, 'owner') : '',
-    notes: item ? attr(item.lect, 'notes') : '',
+    notes: item ? localized(item.lect, 'notes') : '',
   }, jsonOnly);
 }
 
@@ -125,7 +127,7 @@ export async function createRundownItem(request: Request, cms: CmsClient, weddin
       name: { en: name },
       time: normalizeTime(formText(form, 'time')),
       owner: formText(form, 'owner'),
-      notes: formText(form, 'notes'),
+      notes: localizedInput(undefined, 'notes', formText(form, 'notes')),
       _pointers: { wedding: String(weddingId) },
     },
   });
@@ -145,7 +147,7 @@ export async function updateRundownItem(request: Request, cms: CmsClient, weddin
       name: { en: name },
       time: normalizeTime(formText(form, 'time')),
       owner: formText(form, 'owner'),
-      notes: formText(form, 'notes'),
+      notes: localizedInput(item.lect, 'notes', formText(form, 'notes')),
     },
   });
 

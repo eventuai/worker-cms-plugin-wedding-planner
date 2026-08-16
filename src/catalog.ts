@@ -12,6 +12,8 @@
 // always seed.
 // ============================================================
 
+import type { PlanningRoleKey } from './roles';
+
 export type ScopeKey = 'registry' | 'church' | 'overseas' | 'banquet' | 'honeymoon' | 'newhome';
 
 export const SCOPE_KEYS: ScopeKey[] = ['registry', 'church', 'overseas', 'banquet', 'honeymoon', 'newhome'];
@@ -46,13 +48,15 @@ export interface TaskTemplate {
   en: string;
   zh: string;
   scopes?: ScopeKey[];
+  /** Suggested accountable role; category default is used when omitted. */
+  recommendedRole?: PlanningRoleKey;
 }
 
 export const TASK_TEMPLATES: TaskTemplate[] = [
   // ── 12 months before ────────────────────────────────────────────────────────
   { offset: 12, category: 'venue', en: 'Research and book the banquet venue', zh: '物色及預訂婚宴場地', scopes: ['banquet'] },
   { offset: 12, category: 'bigday', en: 'Book the ceremony venue', zh: '預訂證婚場地', scopes: ['registry', 'church'] },
-  { offset: 12, category: 'others', en: 'Draft the overall wedding budget', zh: '草擬婚禮整體預算' },
+  { offset: 12, category: 'others', en: 'Draft the overall wedding budget', zh: '草擬婚禮整體預算', recommendedRole: 'finance_lead' },
   { offset: 12, category: 'honeymoon', en: 'Research overseas wedding destinations', zh: '搜集海外婚禮資料', scopes: ['overseas'] },
 
   // ── 9 months before ─────────────────────────────────────────────────────────
@@ -78,7 +82,7 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
   { offset: 6, category: 'photo', en: 'Take the pre-wedding photos', zh: '拍攝婚紗照' },
 
   // ── 3 months before ─────────────────────────────────────────────────────────
-  { offset: 3, category: 'venue', en: 'Draft the guest list and headcount', zh: '草擬嘉賓名單及出席人數', scopes: ['banquet'] },
+  { offset: 3, category: 'venue', en: 'Draft the guest list and headcount', zh: '草擬嘉賓名單及出席人數', scopes: ['banquet'], recommendedRole: 'guest_lead' },
   { offset: 3, category: 'bigday', en: 'Submit the notice of intended marriage (book the date)', zh: '遞交擬結婚通知書 (預約排期)', scopes: ['registry', 'church'] },
   { offset: 3, category: 'beauty', en: 'Start makeup and hair trials', zh: '開始試妝/髮型' },
   { offset: 3, category: 'services', en: 'Take a pre-marital health check', zh: '婚前檢查' },
@@ -92,7 +96,7 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
   { offset: 2, category: 'services', en: 'Choose the betrothal (guo dai lai) gift items', zh: '選擇過文定, 過大禮物品', scopes: ['banquet'] },
   { offset: 2, category: 'services', en: 'Order wine and fruit', zh: '訂洋酒、水果', scopes: ['banquet'] },
   { offset: 2, category: 'services', en: 'Buy cake cards (western and Chinese bridal cakes)', zh: '購買餅卡 (西餅及中式嫁女餅)', scopes: ['banquet'] },
-  { offset: 2, category: 'services', en: 'Send out the invitations', zh: '派喜帖' },
+  { offset: 2, category: 'services', en: 'Send out the invitations', zh: '派喜帖', recommendedRole: 'guest_lead' },
   { offset: 2, category: 'others', en: 'Open a safe deposit box', zh: '開設保險箱' },
 
   // ── 1 month before ──────────────────────────────────────────────────────────
@@ -103,17 +107,17 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
   { offset: 1, category: 'bigday', en: 'Finalize the church programme', zh: '編訂教堂程序', scopes: ['church'] },
   { offset: 1, category: 'bigday', en: 'Prepare the return gifts for guests', zh: '準備回禮小禮物' },
   { offset: 1, category: 'bigday', en: 'Prepare gifts for the bridesmaids and groomsmen', zh: '準備兄弟姊妹禮物' },
-  { offset: 1, category: 'bigday', en: 'Finalize the guest and helper lists', zh: '最後確定嘉賓及工作人員名單' },
+  { offset: 1, category: 'bigday', en: 'Finalize the guest and helper lists', zh: '最後確定嘉賓及工作人員名單', recommendedRole: 'guest_lead' },
   { offset: 1, category: 'services', en: 'Deliver the betrothal gifts and dowry', zh: '過大禮、送嫁妝', scopes: ['banquet'] },
   { offset: 1, category: 'services', en: 'Prepare the hair-combing ceremony items', zh: '準備上頭物品', scopes: ['banquet'] },
   { offset: 1, category: 'services', en: 'Prepare banquet items (tea set, red umbrella, etc.)', zh: '準備婚宴用品 (茶具、紅傘等)', scopes: ['banquet'] },
   { offset: 1, category: 'services', en: 'Order the roast pig for the bride’s homecoming', zh: '預訂回門乳豬', scopes: ['banquet'] },
-  { offset: 1, category: 'services', en: 'Prepare the programme rundown and seating chart', zh: '製訂結婚程序表及座位表', scopes: ['banquet'] },
+  { offset: 1, category: 'services', en: 'Prepare the programme rundown and seating chart', zh: '製訂結婚程序表及座位表', scopes: ['banquet'], recommendedRole: 'guest_lead' },
   { offset: 1, category: 'others', en: 'Apply for wedding leave', zh: '向公司請假' },
 
   // ── The wedding month ───────────────────────────────────────────────────────
   { offset: 0, category: 'gown', en: 'Collect the gown and outfits', zh: '取婚紗禮服' },
-  { offset: 0, category: 'venue', en: 'Confirm the final table count and banquet menu with the venue', zh: '通知婚宴場地最後席數及確定婚宴菜式', scopes: ['banquet'] },
+  { offset: 0, category: 'venue', en: 'Confirm the final table count and banquet menu with the venue', zh: '通知婚宴場地最後席數及確定婚宴菜式', scopes: ['banquet'], recommendedRole: 'guest_lead' },
   { offset: 0, category: 'venue', en: 'Book a restaurant lunch for the helpers', zh: '預訂酒樓午膳 (招呼兄弟姊妹)', scopes: ['banquet'] },
   { offset: 0, category: 'honeymoon', en: 'Pack luggage and travel documents', zh: '準備行李及旅遊證件', scopes: ['honeymoon', 'overseas'] },
   { offset: 0, category: 'bigday', en: 'Collect the marriage authorization letter (submit to the priest/minister 2 weeks ahead)', zh: '領取婚禮授權書 (需於2星期前送交神父/牧師以便安排正式婚書)', scopes: ['registry', 'church'] },
@@ -122,12 +126,12 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
   { offset: 0, category: 'bigday', en: 'Prepare cash for lai see, tips and transport', zh: '備妥現金作開門利是、小費及交通費用' },
   { offset: 0, category: 'bigday', en: 'Collect the bouquet', zh: '取花球' },
   { offset: 0, category: 'bigday', en: 'Gather the helpers and confirm the door games', zh: '舉行兄弟姊妹團聚會，確定接新娘遊戲', scopes: ['banquet'] },
-  { offset: 0, category: 'bigday', en: 'Brief parents and helpers on the day’s flow and roles', zh: '向家長及各工作人員講解結婚當日程序及各人的崗位' },
+  { offset: 0, category: 'bigday', en: 'Brief parents and helpers on the day’s flow and roles', zh: '向家長及各工作人員講解結婚當日程序及各人的崗位', recommendedRole: 'day_coordinator' },
   { offset: 0, category: 'bigday', en: 'Final check that no wedding or banquet item is missing', zh: '檢查所有婚禮及婚宴物品沒有遺漏' },
   { offset: 0, category: 'beauty', en: 'Final makeup trial', zh: '最後試妝' },
   { offset: 0, category: 'beauty', en: 'Skincare, brows and manicure', zh: '皮膚護理、修眉、修甲' },
   { offset: 0, category: 'services', en: 'Prepare the hair-combing ceremony', zh: '準備上頭儀式', scopes: ['banquet'] },
-  { offset: 0, category: 'others', en: 'Confirm gathering points and times with everyone', zh: '與各單位確定集合地點及時間' },
+  { offset: 0, category: 'others', en: 'Confirm gathering points and times with everyone', zh: '與各單位確定集合地點及時間', recommendedRole: 'day_coordinator' },
 ];
 
 export interface BudgetTemplate {

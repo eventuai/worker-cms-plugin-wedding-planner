@@ -4,14 +4,17 @@
 
 import {
   ADMIN_BASE,
+  attr,
   CMS_BATCH_WEIGHT_ACTION,
   CmsClient,
-  attr,
   compareByWeightThenName,
   isYes,
   listByWedding,
+  localized,
+  localizedInput,
   monthLabel,
-  type CmsPage,
+  pointer,
+  type CmsPage
 } from './cms';
 import { CATEGORIES, categoryColor } from './catalog';
 import { adminView } from './templates/views';
@@ -25,6 +28,8 @@ import {
   type WeddingContext,
 } from './wedding';
 import type { WeddingAdminAccess } from './permissions';
+import { planningRole, recommendedRoleForCategory, roleOptions } from './roles';
+import { assigneeFromForm } from './team';
 
 type StateFilter = 'all' | 'done' | 'todo';
 type ViewMode = 'date' | 'category';
@@ -35,6 +40,8 @@ interface ChecklistFilters {
   category: string;
   /** `YYYY-MM`, the literal `none` for undated tasks, or blank for every month. */
   month: string;
+  /** Member page id, `none` for unassigned, or blank for everyone. */
+  owner: string;
 }
 
 function filtersFromUrl(url: URL): ChecklistFilters {
@@ -46,7 +53,13 @@ function filtersFromUrl(url: URL): ChecklistFilters {
     state,
     category: url.searchParams.get('cat') ?? '',
     month: monthFilter(url.searchParams.get('month')),
+    owner: ownerFilter(url.searchParams.get('owner')),
   };
+}
+
+function ownerFilter(value: string | null): string {
+  const owner = (value ?? '').trim();
+  return owner === 'none' || /^\d+$/.test(owner) ? owner : '';
 }
 
 /** Only a real month or the undated bucket survives; anything else is ignored. */
@@ -61,6 +74,7 @@ function checklistQuery(filters: ChecklistFilters): string {
   if (filters.state !== 'all') params.set('state', filters.state);
   if (filters.category) params.set('cat', filters.category);
   if (filters.month) params.set('month', filters.month);
+  if (filters.owner) params.set('owner', filters.owner);
   const query = params.toString();
   return query ? `?${query}` : '';
 }
@@ -76,6 +90,8 @@ interface TaskRow {
   dueLabel: string;
   timeLabel: string;
   vendor: string;
+  assigneeName: string;
+  recommendedRoleLabelKey: string;
   notes: string;
   categoryLabelKey: string;
   categoryColor: string;
@@ -84,7 +100,13 @@ interface TaskRow {
   deleteAction: string;
 }
 
-function taskRow(task: CmsPage, weddingId: number, filters: ChecklistFilters, canEdit: boolean): TaskRow {
+function taskRow(
+  task: CmsPage,
+  weddingId: number,
+  filters: ChecklistFilters,
+  canEdit: boolean,
+  membersById: Map<string, CmsPage>,
+): TaskRow {
   const category = attr(task.lect, 'category') || 'others';
   const base = `${ADMIN_BASE}/weddings/${weddingId}/checklist/${task.id}`;
   const back = checklistQuery(filters);
@@ -97,7 +119,9 @@ function taskRow(task: CmsPage, weddingId: number, filters: ChecklistFilters, ca
     dueLabel: dueDay ? `${monthLabel(due)} ${dueDay}` : monthLabel(due),
     timeLabel: attr(task.lect, 'time'),
     vendor: attr(task.lect, 'vendor'),
-    notes: attr(task.lect, 'notes'),
+    assigneeName: membersById.get(pointer(task.lect, 'assignee'))?.name ?? '',
+    recommendedRoleLabelKey: `wedding_planner.roles.${attr(task.lect, 'recommended_role') || recommendedRoleForCategory(category)}.label`,
+    notes: localized(task.lect, 'notes'),
     categoryLabelKey: `wedding_planner.categories.${category}`,
     categoryColor: categoryColor(category),
     editHref: canEdit ? `${base}${back}` : '',
@@ -119,7 +143,12 @@ export async function checklistView(
   const canEdit = access?.canEdit ?? true;
   const filters = filtersFromUrl(url);
 
-  const tasks = await listByWedding(cms, 'wedding_task', weddingId);
+  const [tasks, members] = await Promise.all([
+    listByWedding(cms, 'wedding_task', weddingId),
+    listByWedding(cms, 'wedding_member', weddingId),
+  ]);
+  members.sort(compareByWeightThenName);
+  const membersById = new Map(members.map((member) => [String(member.id), member]));
   const visible = tasks.filter((task) => {
     if (filters.state === 'done' && !isYes(task.lect, 'done')) return false;
     if (filters.state === 'todo' && isYes(task.lect, 'done')) return false;
@@ -127,6 +156,10 @@ export async function checklistView(
     if (filters.month) {
       const due = attr(task.lect, 'due');
       if (filters.month === 'none' ? due !== '' : due !== filters.month) return false;
+    }
+    if (filters.owner) {
+      const assignee = pointer(task.lect, 'assignee');
+      if (filters.owner === 'none' ? assignee !== '' : assignee !== filters.owner) return false;
     }
     return true;
   });
@@ -153,6 +186,18 @@ export async function checklistView(
     monthFilterLabel: filters.month === 'none' ? '' : monthLabel(filters.month),
     monthFilterLabelKey: filters.month === 'none' ? 'wedding_planner.views.checklist.no_due_month' : '',
     clearMonthHref: checklistHref(weddingId, { ...filters, month: '' }),
+    ownerFilter: filters.owner,
+    ownerFilters: [
+      { key: '', label: '', labelKey: 'wedding_planner.views.checklist.all_members', selected: !filters.owner, href: checklistHref(weddingId, { ...filters, owner: '' }) },
+      { key: 'none', label: '', labelKey: 'wedding_planner.views.checklist.unassigned', selected: filters.owner === 'none', href: checklistHref(weddingId, { ...filters, owner: 'none' }) },
+      ...members.map((member) => ({
+        key: String(member.id),
+        label: member.name,
+        labelKey: '',
+        selected: filters.owner === String(member.id),
+        href: checklistHref(weddingId, { ...filters, owner: String(member.id) }),
+      })),
+    ],
     viewDateHref: checklistHref(weddingId, { ...filters, view: 'date' }),
     viewCategoryHref: checklistHref(weddingId, { ...filters, view: 'category' }),
     stateHrefs: {
@@ -169,7 +214,7 @@ export async function checklistView(
     ],
     groups: groups.map((group) => ({
       ...group,
-      tasks: group.tasks.map((task) => taskRow(task, weddingId, filters, canEdit)),
+      tasks: group.tasks.map((task) => taskRow(task, weddingId, filters, canEdit, membersById)),
     })),
   }, jsonOnly);
 }
@@ -240,8 +285,16 @@ export async function taskForm(
   let task: CmsPage | null = null;
   if (taskId) {
     task = await cms.get(taskId);
-    if (task.page_type !== 'wedding_task') return new Response('not found', { status: 404 });
+    if (task.page_type !== 'wedding_task' || pointer(task.lect, 'wedding') !== String(weddingId)) return new Response('not found', { status: 404 });
   }
+
+  const members = await listByWedding(cms, 'wedding_member', weddingId);
+  members.sort(compareByWeightThenName);
+  const assignee = task ? pointer(task.lect, 'assignee') : '';
+  const category = task ? attr(task.lect, 'category') || 'others' : '';
+  const recommendedRole = task
+    ? planningRole(attr(task.lect, 'recommended_role'), recommendedRoleForCategory(category))
+    : 'planner';
 
   const back = url.search;
   const base = `${ADMIN_BASE}/weddings/${weddingId}/checklist`;
@@ -256,7 +309,15 @@ export async function taskForm(
     dueDay: task ? attr(task.lect, 'due_day') : '',
     time: task ? attr(task.lect, 'time') : '',
     vendor: task ? attr(task.lect, 'vendor') : '',
-    notes: task ? attr(task.lect, 'notes') : '',
+    assignee,
+    members: members.map((member) => ({
+      id: String(member.id),
+      name: member.name,
+      roleLabelKey: `wedding_planner.roles.${planningRole(attr(member.lect, 'role'))}.label`,
+      selected: String(member.id) === assignee,
+    })),
+    recommendedRoles: roleOptions(recommendedRole),
+    notes: task ? localized(task.lect, 'notes') : '',
     done: task ? isYes(task.lect, 'done') : false,
     categories: categoryOptions(task ? attr(task.lect, 'category') || 'others' : ''),
   }, jsonOnly);
@@ -267,6 +328,7 @@ export async function createTask(request: Request, cms: CmsClient, weddingId: nu
   if (wedding.page_type !== 'wedding') return new Response('not found', { status: 404 });
   const form = await request.formData();
   const name = formText(form, 'name');
+  const assignee = await assigneeFromForm(cms, weddingId, form);
   const back = url.search;
   if (!name) return redirect(`${ADMIN_BASE}/weddings/${weddingId}/checklist/new${back}`);
 
@@ -280,13 +342,14 @@ export async function createTask(request: Request, cms: CmsClient, weddingId: nu
       _type: 'wedding_task',
       name: { en: name },
       category: formText(form, 'category') || 'others',
+      recommended_role: planningRole(formText(form, 'recommended_role')),
       due: normalizeMonth(formText(form, 'due')),
       due_day: normalizeDay(formText(form, 'due_day')),
       time: formText(form, 'time'),
       vendor: formText(form, 'vendor'),
-      notes: formText(form, 'notes'),
+      notes: localizedInput(undefined, 'notes', formText(form, 'notes')),
       done: form.get('done') !== null ? 'yes' : '',
-      _pointers: { wedding: String(weddingId) },
+      _pointers: { wedding: String(weddingId), assignee },
     },
   });
 
@@ -295,9 +358,10 @@ export async function createTask(request: Request, cms: CmsClient, weddingId: nu
 
 export async function updateTask(request: Request, cms: CmsClient, weddingId: number, taskId: number, url: URL): Promise<Response> {
   const task = await cms.get(taskId);
-  if (task.page_type !== 'wedding_task') return new Response('not found', { status: 404 });
+  if (task.page_type !== 'wedding_task' || pointer(task.lect, 'wedding') !== String(weddingId)) return new Response('not found', { status: 404 });
   const form = await request.formData();
   const name = formText(form, 'name') || task.name;
+  const assignee = await assigneeFromForm(cms, weddingId, form);
   const back = url.search;
 
   await cms.update(taskId, {
@@ -305,12 +369,14 @@ export async function updateTask(request: Request, cms: CmsClient, weddingId: nu
     lect: {
       name: { en: name },
       category: formText(form, 'category') || 'others',
+      recommended_role: planningRole(formText(form, 'recommended_role')),
       due: normalizeMonth(formText(form, 'due')),
       due_day: normalizeDay(formText(form, 'due_day')),
       time: formText(form, 'time'),
       vendor: formText(form, 'vendor'),
-      notes: formText(form, 'notes'),
+      notes: localizedInput(task.lect, 'notes', formText(form, 'notes')),
       done: form.get('done') !== null ? 'yes' : '',
+      _pointers: { wedding: String(weddingId), assignee },
     },
   });
 
@@ -319,14 +385,14 @@ export async function updateTask(request: Request, cms: CmsClient, weddingId: nu
 
 export async function toggleTask(cms: CmsClient, weddingId: number, taskId: number, url: URL): Promise<Response> {
   const task = await cms.get(taskId);
-  if (task.page_type !== 'wedding_task') return new Response('not found', { status: 404 });
+  if (task.page_type !== 'wedding_task' || pointer(task.lect, 'wedding') !== String(weddingId)) return new Response('not found', { status: 404 });
   await cms.update(taskId, { lect: { done: isYes(task.lect, 'done') ? '' : 'yes' } });
   return redirect(`${ADMIN_BASE}/weddings/${weddingId}/checklist${url.search}`);
 }
 
 export async function deleteTask(cms: CmsClient, weddingId: number, taskId: number, url: URL): Promise<Response> {
   const task = await cms.get(taskId);
-  if (task.page_type !== 'wedding_task') return new Response('not found', { status: 404 });
+  if (task.page_type !== 'wedding_task' || pointer(task.lect, 'wedding') !== String(weddingId)) return new Response('not found', { status: 404 });
   await cms.remove(taskId);
   return redirect(withFlash(`${ADMIN_BASE}/weddings/${weddingId}/checklist${url.search}`, 'wedding_planner.flash.task_deleted'));
 }

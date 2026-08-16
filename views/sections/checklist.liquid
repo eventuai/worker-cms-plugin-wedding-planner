@@ -22,6 +22,12 @@
   <span class="text-gray-300">|</span>
   <a class="text-gray-500 hover:text-indigo-700" href="{{ timelineHref }}">{{ "wedding_planner.nav.timeline" | t }}</a>
 </nav>
+<nav class="flex flex-wrap items-center gap-2 mb-4 text-xs">
+  <span class="font-semibold text-gray-500">{{ "wedding_planner.views.checklist.owner" | t }}:</span>
+  {% for filter in ownerFilters %}
+    <a class="inline-flex items-center rounded-full border px-3 py-1 {% if filter.selected %}border-indigo-600 text-indigo-600 font-semibold{% else %}border-gray-200 text-gray-500 hover:text-indigo-700{% endif %}" href="{{ filter.href }}">{% if filter.labelKey != blank %}{{ filter.labelKey | t }}{% else %}{{ filter.label }}{% endif %}</a>
+  {% endfor %}
+</nav>
 {% if monthFilter != blank %}
   <div class="flex flex-wrap items-center gap-2 mb-4 text-xs">
     <span class="inline-flex items-center gap-2 rounded-full border border-indigo-600 px-3 py-1 font-semibold text-indigo-600">
@@ -65,6 +71,7 @@
             <td class="px-4 py-3 text-sm {% if task.done %}text-gray-400{% else %}text-gray-700{% endif %}">
               {% if task.editHref != blank %}<a class="hover:text-indigo-700" href="{{ task.editHref }}">{{ task.name }}</a>{% else %}{{ task.name }}{% endif %}
               {% if task.notes != blank %}<p class="text-xs text-gray-400 mt-1">{{ task.notes }}</p>{% endif %}
+              <p class="text-xs text-gray-400 mt-1">{% if task.assigneeName != blank %}{{ "wedding_planner.views.checklist.assigned_to" | t }} {{ task.assigneeName }}{% else %}{{ "wedding_planner.views.checklist.suggested_owner" | t }} {{ task.recommendedRoleLabelKey | t }}{% endif %}</p>
             </td>
             <td class="px-4 py-3 text-xs whitespace-nowrap">
               <span class="inline-flex items-center gap-1 text-gray-500"><span class="inline-block rounded-full" style="width:8px;height:8px;background-color:{{ task.categoryColor }}"></span>{{ task.categoryLabelKey | t }}</span>

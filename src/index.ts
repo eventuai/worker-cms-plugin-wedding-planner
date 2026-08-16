@@ -2,8 +2,9 @@
 // Worker CMS plugin — "wedding-planner".
 //
 // Phase-1 planner mimicking the WeVow app's core features on top of the CMS:
-// wedding profile + scope questionnaire, a seeded countdown checklist grouped
-// by month, a preset budget tracker, and a one-click wedding-day rundown.
+// wedding profile + scope questionnaire, a planning team with role/task
+// ownership, a seeded countdown checklist grouped by month, a preset budget
+// tracker, and a one-click wedding-day rundown.
 //
 // Everything is stored as CMS pages through the host Plugin API
 // ({CMS_URL}/__cms/*) — this Worker owns NO database. Guests / RSVP / EDM /
@@ -43,6 +44,13 @@ import {
   updateBudgetTotal,
 } from './budget';
 import { timelineView } from './timeline';
+import {
+  createMember,
+  deleteMember,
+  memberForm,
+  teamView,
+  updateMember,
+} from './team';
 import {
   createRundownItem,
   deleteRundownItem,
@@ -188,6 +196,32 @@ async function handleAdmin(request: Request, env: PluginEnv, url: URL): Promise<
 
     // Read-only project view; the shared canView gate above is enough.
     if (sub === 'timeline') return await timelineView(cms, env.VIEWS, weddingId, url, jsonOnly, access);
+
+    if (sub === 'team') {
+      const third = segments[3] ?? '';
+      if (third === 'new') {
+        if (!access.canEdit) return forbidden();
+        if (post) return await createMember(request, cms, weddingId);
+        return await memberForm(cms, env.VIEWS, weddingId, null, url, jsonOnly);
+      }
+      const memberId = third ? Number(third) : null;
+      if (memberId !== null && !Number.isInteger(memberId)) return new Response('not found', { status: 404 });
+      if (memberId) {
+        const action = segments[4] ?? '';
+        if (action === 'delete' && post) {
+          if (!access.canEdit) return forbidden();
+          return await deleteMember(cms, weddingId, memberId);
+        }
+        if (action) return new Response('not found', { status: 404 });
+        if (post) {
+          if (!access.canEdit) return forbidden();
+          return await updateMember(request, cms, weddingId, memberId);
+        }
+        if (!access.canEdit) return forbidden();
+        return await memberForm(cms, env.VIEWS, weddingId, memberId, url, jsonOnly);
+      }
+      return await teamView(cms, env.VIEWS, weddingId, url, jsonOnly, access);
+    }
 
     if (sub === 'checklist') {
       const third = segments[3] ?? '';

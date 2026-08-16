@@ -196,6 +196,29 @@ export async function listByWedding(cms: CmsClient, pageType: string, weddingId:
   return cms.listAll(pageType, { pointer: { key: 'wedding', value: weddingId } });
 }
 
+/**
+ * Builds the value to store in a *translatable* lect field.
+ *
+ * Blueprint entries without an `@` prefix (`notes:textarea`, `name:text/title`)
+ * are translatable, so the host stores them as a language map — a freshly
+ * seeded page already carries `{"zh-hant": ""}` from `blueprintToLect`. Writing
+ * a bare string there makes `attr()` stringify the object back as
+ * "[object Object]" on the next read, so writes go through here and reads go
+ * through `localized()`. Other languages already on the page are preserved.
+ */
+export function localizedInput(
+  lect: Record<string, unknown> | undefined,
+  key: string,
+  value: string,
+  lang = 'en',
+): Record<string, string> {
+  const current = lect?.[key];
+  const existing = current && typeof current === 'object' && !Array.isArray(current)
+    ? Object.fromEntries(Object.entries(current as Record<string, unknown>).map(([code, text]) => [code, String(text ?? '')]))
+    : {};
+  return { ...existing, [lang]: value };
+}
+
 /** `attr` normalized to a trimmed lowercase yes/no switch. */
 export function isYes(lect: Record<string, unknown>, key: string): boolean {
   return attr(lect, key).trim().toLowerCase() === 'yes';
