@@ -84,7 +84,8 @@ export class CmsClient extends BaseCmsClient {
       pluginId: PLUGIN_ID,
       // The wrapper adds x-acting-user-id (when set) to every base-client
       // call, so the host can charge credit costs to the signed-in admin.
-      fetcher: (input, init) => globalThis.fetch(input, this.withActingUser(init)),
+      // Every call carries the plugin secret, so a redirect is never followed.
+      fetcher: (input, init) => globalThis.fetch(input, { ...this.withActingUser(init), redirect: 'manual' }),
     });
     this.link = { base: (env.CMS_URL ?? '').replace(/\/+$/, ''), secret: env.PLUGIN_SECRET ?? '' };
     return withCredits(this);
@@ -134,6 +135,7 @@ export class CmsClient extends BaseCmsClient {
     let total = 0;
     for (;;) {
       const response = await globalThis.fetch(`${this.link.base}/__cms/pages/children`, {
+        redirect: 'manual',
         method: 'DELETE',
         headers: this.linkHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({ ...selectorFields(selector), page_type: pageType }),
