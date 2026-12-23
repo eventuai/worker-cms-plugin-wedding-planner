@@ -11,6 +11,7 @@
   </a>{% endif %}
 </div>
 {% if flash != blank %}<p class="mb-4 rounded-lg bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-700">{{ flash | t }}</p>{% endif %}
+{% if needsRevealApproval %}<p class="mb-4 rounded-lg bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800">{{ "wedding_planner.views.team.needs_approval" | t }}</p>{% endif %}
 <nav class="flex flex-wrap items-center gap-2 mb-3 text-sm">
   <a class="{% if viewMode == 'date' %}font-semibold text-indigo-600{% else %}text-gray-500 hover:text-indigo-700{% endif %}" href="{{ viewDateHref }}">{{ "wedding_planner.views.checklist.view_by_date" | t }}</a>
   <span class="text-gray-300">·</span>

@@ -13,6 +13,7 @@ import {
   localized,
   localizedInput,
   monthLabel,
+  needsRevealApproval,
   pointer,
   type CmsPage
 } from './cms';
@@ -186,6 +187,7 @@ export async function checklistView(
     monthFilterLabel: filters.month === 'none' ? '' : monthLabel(filters.month),
     monthFilterLabelKey: filters.month === 'none' ? 'wedding_planner.views.checklist.no_due_month' : '',
     clearMonthHref: checklistHref(weddingId, { ...filters, month: '' }),
+    needsRevealApproval: needsRevealApproval(members),
     ownerFilter: filters.owner,
     ownerFilters: [
       { key: '', label: '', labelKey: 'wedding_planner.views.checklist.all_members', selected: !filters.owner, href: checklistHref(weddingId, { ...filters, owner: '' }) },
@@ -310,6 +312,7 @@ export async function taskForm(
     time: task ? attr(task.lect, 'time') : '',
     vendor: task ? attr(task.lect, 'vendor') : '',
     assignee,
+    needsRevealApproval: needsRevealApproval(members),
     members: members.map((member) => ({
       id: String(member.id),
       name: member.name,

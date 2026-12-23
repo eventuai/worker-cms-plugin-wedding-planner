@@ -205,6 +205,7 @@
         "delete_task": "Delete this task"
       },
       "team": {
+        "needs_approval": "Names and contact details are hidden. Ask an administrator to approve “See real names and contact details” for wedding_member under Plugins → Wedding Planner → Page types.",
         "title": "Wedding team",
         "subtitle": "Give each person a clear planning role, responsibility area and set of assigned tasks.",
         "new_member": "New team member",
@@ -222,6 +223,7 @@
         "add": "Add"
       },
       "member_form": {
+        "details_hidden": "This member’s name, email and phone are hidden. Leave them blank to keep them, or enter new ones to replace them.",
         "back": "← Wedding team",
         "new_member": "New team member",
         "edit_member": "Edit team member",

@@ -17,7 +17,7 @@ import {
   CmsNotConfiguredError,
   creditShortfall,
 } from './cms';
-import { cmsUserId, forbidden, weddingAdminAccessForRequest } from './permissions';
+import { cmsUserId, cmsUserProof, forbidden, weddingAdminAccessForRequest } from './permissions';
 import { adminView } from './templates/views';
 import {
   createWeddingFromForm,
@@ -159,7 +159,8 @@ async function handleAdmin(request: Request, env: PluginEnv, url: URL): Promise<
   try {
     // Attribute all CMS writes in this request to the signed-in admin, so
     // host-side credit costs land on their balance.
-    cms = new CmsClient(env).actAs(cmsUserId(request));
+    const { token, canRevealPii } = cmsUserProof(request);
+    cms = new CmsClient(env).actAs(cmsUserId(request), token, canRevealPii);
   } catch (error) {
     if (error instanceof CmsNotConfiguredError) return errorPanel(env.VIEWS, error.message, true, jsonOnly);
     throw error;

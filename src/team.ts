@@ -5,10 +5,12 @@ import {
   attr,
   CmsClient,
   compareByWeightThenName,
+  isHidden,
   isYes,
   listByWedding,
   localized,
   localizedInput,
+  needsRevealApproval,
   pointer,
   type CmsPage
 } from './cms';
@@ -45,6 +47,7 @@ export async function teamView(
     ...weddingHeader(ctx),
     flash: url.searchParams.get('flash') ?? '',
     canEdit,
+    needsRevealApproval: needsRevealApproval(members),
     newHref: canEdit ? `${ADMIN_BASE}/weddings/${weddingId}/team/new` : '',
     unassignedCount: tasks.filter((task) => !isYes(task.lect, 'done') && !pointer(task.lect, 'assignee')).length,
     unassignedHref: `${ADMIN_BASE}/weddings/${weddingId}/checklist?owner=none&state=todo`,
@@ -98,6 +101,8 @@ export async function memberForm(
     action: member ? `${base}/${member.id}` : `${base}/new`,
     backHref: base,
     deleteAction: member ? `${base}/${member.id}/delete` : '',
+    detailsHidden: !!member && isHidden(member),
+    needsRevealApproval: !!member && needsRevealApproval([member]),
     name: member?.name ?? '',
     email: member ? attr(member.lect, 'email') : '',
     phone: member ? attr(member.lect, 'phone') : '',
@@ -145,15 +150,17 @@ export async function updateMember(
   const member = await memberForWedding(cms, weddingId, memberId);
   if (!member) return new Response('not found', { status: 404 });
   const form = await request.formData();
-  const name = formText(form, 'name') || member.name;
+  const details = { name: formText(form, 'name'), email: formText(form, 'email'), phone: formText(form, 'phone') };
+  // The form could not show these, so a blank one means "leave as it is".
+  const kept = (key: keyof typeof details) => !details[key] && (key === 'name' || form.has('details_hidden'));
 
   await cms.update(memberId, {
-    name,
+    ...(kept('name') ? {} : { name: details.name }),
     lect: {
-      name: { en: name },
+      ...(kept('name') ? {} : { name: { en: details.name } }),
       role: planningRole(formText(form, 'role')),
-      email: formText(form, 'email'),
-      phone: formText(form, 'phone'),
+      ...(kept('email') ? {} : { email: details.email }),
+      ...(kept('phone') ? {} : { phone: details.phone }),
       responsibilities: localizedInput(member.lect, 'responsibilities', formText(form, 'responsibilities')),
       notes: localizedInput(member.lect, 'notes', formText(form, 'notes')),
     },

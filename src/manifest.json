@@ -28,6 +28,7 @@
     { "key": "max_budget_items_per_wedding", "label": "Budget items per wedding", "description": "Budget items attached to a single wedding.", "page_type": "budget_item", "scope": "per_pointer", "pointer_key": "wedding" },
     { "key": "max_rundown_items_per_wedding", "label": "Rundown items per wedding", "description": "Rundown items attached to a single wedding.", "page_type": "rundown_item", "scope": "per_pointer", "pointer_key": "wedding" }
   ],
+  "capabilities": ["reveal:wedding_member"],
   "assets": [],
   "contentTypes": {
     "blueprint": {

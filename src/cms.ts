@@ -76,6 +76,7 @@ export class CmsClient extends BaseCmsClient {
   /** The base `call`/`json` are private, so the extensions keep their own copy of the link config. */
   private readonly link: { base: string; secret: string };
   private actingUserId: string | null = null;
+  private viewerHeaders: Record<string, string> = {};
 
   constructor(env: CmsClientEnv) {
     super({
@@ -94,10 +95,17 @@ export class CmsClient extends BaseCmsClient {
   /**
    * Attributes subsequent CMS calls to the signed-in admin (from the
    * `x-cms-user` summary the host forwards), so host-side credit costs are
-   * charged to them.
+   * charged to them. `token` is the host's proof of who they are: without it
+   * the host hides team members' names and contact details. A user who may not
+   * see those gets enough of each name to tell people apart.
    */
-  actAs(userId: string | number | null | undefined): this {
+  actAs(userId: string | number | null | undefined, token?: string | null, canRevealPii = true): this {
     this.actingUserId = userId === null || userId === undefined || userId === '' ? null : String(userId);
+    this.viewerHeaders = this.actingUserId === null ? {} : {
+      'x-acting-user-id': this.actingUserId,
+      ...(token ? { 'x-acting-user-token': token } : {}),
+      ...(canRevealPii ? {} : { 'x-mask-style': 'partial' }),
+    };
     return withCredits(this);
   }
 
@@ -155,7 +163,7 @@ export class CmsClient extends BaseCmsClient {
   private withActingUser(init?: RequestInit): RequestInit {
     if (!this.actingUserId) return init ?? {};
     const headers = new Headers(init?.headers);
-    headers.set('x-acting-user-id', this.actingUserId);
+    for (const [name, value] of Object.entries(this.viewerHeaders)) headers.set(name, value);
     // Plain object (not a Headers instance) so callers and tests that inspect
     // init.headers by key keep working.
     return { ...init, headers: Object.fromEntries(headers.entries()) };
@@ -166,12 +174,18 @@ export class CmsClient extends BaseCmsClient {
     return {
       'x-plugin-secret': this.link.secret,
       'x-plugin-id': PLUGIN_ID,
-      ...(this.actingUserId ? { 'x-acting-user-id': this.actingUserId } : {}),
+      ...this.viewerHeaders,
       ...extra,
     };
   }
 
 }
+
+/** The host hid this page's name and contact details. No real slug holds asterisks. */
+export const isHidden = (page: CmsPage): boolean => page.slug === '***';
+
+/** Hidden in full, although the user may see personal data: the plugin still needs its approval. */
+export const needsRevealApproval = (pages: CmsPage[]): boolean => pages.some((page) => isHidden(page) && page.name === '***');
 
 /** Charges a metered credit action, tolerating an unpriced/unavailable credits API. */
 export async function chargeCreditAction(

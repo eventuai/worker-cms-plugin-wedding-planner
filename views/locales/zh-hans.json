@@ -205,6 +205,7 @@
         "delete_task": "删除此事项"
       },
       "team": {
+        "needs_approval": "姓名及联系资料已隐藏。请管理员在“插件 → Wedding Planner → 页面类型”为 wedding_member 批准“查看真实姓名及联系资料”。",
         "title": "婚礼团队",
         "subtitle": "为每人设定清晰的筹备角色、责任范围及获指派事项。",
         "new_member": "新增团队成员",
@@ -222,6 +223,7 @@
         "add": "加入"
       },
       "member_form": {
+        "details_hidden": "此成员的姓名、邮箱及电话已隐藏。留空会保留原有资料，输入新资料则会取代。",
         "back": "← 婚礼团队",
         "new_member": "新增团队成员",
         "edit_member": "编辑团队成员",

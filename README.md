@@ -27,6 +27,18 @@ enrolls the Worker through `/__plugin/tenants/enroll` and stores the per-CMS
 record in `TENANTS` KV. `CMS_URL` + `PLUGIN_SECRET` remain a single-tenant
 fallback for local development.
 
+### Team members' names and contact details
+
+The CMS hides team members' names, emails and phone numbers from plugins. To show
+them, approve **See real names and contact details** for `wedding_member` under
+**Plugins → Wedding Planner → Page types**, and give `pii:reveal` to the staff who
+should see them.
+
+- Without `pii:reveal`, staff see part of each name (`M*** Ja***n`), enough to assign
+  tasks. They can still add members.
+- Editing a member whose details are hidden: blank name, email and phone boxes keep
+  what is stored, and anything entered replaces it. Clearing one needs `pii:reveal`.
+
 ## Development
 
 ```bash
