@@ -192,11 +192,13 @@ export async function chargeCreditAction(
   cms: CmsClient,
   key: string,
   quantity = 1,
-  opts: { entityType?: string; entityId?: string | number; note?: string } = {},
+  opts: { entityType?: string; entityId?: string | number; note?: string; chargeId?: string } = {},
 ): Promise<void> {
   if (!cms.hasActingUser || quantity <= 0) return;
   try {
-    await cms.chargeCredits(key, quantity, opts);
+    await cms.request('POST', '/credits/charge', {
+      body: { key, quantity, entity_type: opts.entityType, entity_id: opts.entityId, note: opts.note, charge_id: opts.chargeId ?? crypto.randomUUID() },
+    });
   } catch (error) {
     if (error instanceof CmsApiError && error.status === 402) throw error;
     console.error(`[wedding-planner] ${key} charge failed (non-blocking)`, error);
