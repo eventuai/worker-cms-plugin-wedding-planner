@@ -72,6 +72,7 @@ export class CmsClient extends BaseCmsClient {
   declare credits: CmsCreditMethods['credits'];
   declare creditQuote: CmsCreditMethods['creditQuote'];
   declare chargeCredits: CmsCreditMethods['chargeCredits'];
+  declare refundCredits: CmsCreditMethods['refundCredits'];
   declare reportCreditUsage: CmsCreditMethods['reportCreditUsage'];
 
   /** The base `call`/`json` are private, so the extensions keep their own copy of the link config. */
