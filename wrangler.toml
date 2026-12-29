@@ -35,3 +35,11 @@ id = "d1d90740af054f68a7e2cf95cd52df89"
 # ({CMS_URL}/__cms/*, page read/write). In multi-tenant mode, per-tenant cmsUrl
 # comes from the TENANTS record instead.
 # CMS_URL = "https://cms.eventuai.com"
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]

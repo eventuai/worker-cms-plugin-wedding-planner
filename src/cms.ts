@@ -1,3 +1,4 @@
+import { signedCmsFetch } from '@lionrockjs/worker-cms-plugin';
 // ============================================================
 // Wedding Planner CMS bridge.
 //
@@ -64,7 +65,7 @@ export type CollectionSelector =
 function selectorFields(selector: CollectionSelector): Record<string, unknown> {
   return 'pointerKey' in selector
     ? { pointer_key: selector.pointerKey, pointer_value: selector.pointerValue }
-    : { parent_page_id: selector.parentPageId };
+    : { parent_id: selector.parentPageId };
 }
 
 export class CmsClient extends BaseCmsClient {
@@ -86,7 +87,7 @@ export class CmsClient extends BaseCmsClient {
       // The wrapper adds x-acting-user-id (when set) to every base-client
       // call, so the host can charge credit costs to the signed-in admin.
       // Every call carries the plugin secret, so a redirect is never followed.
-      fetcher: (input, init) => globalThis.fetch(input, { ...this.withActingUser(init), redirect: 'manual' }),
+      fetcher: (input, init) => signedCmsFetch(env.PLUGIN_SECRET, input, { ...this.actingRequestInit(init), redirect: 'manual' }),
     });
     this.link = { base: (env.CMS_URL ?? '').replace(/\/+$/, ''), secret: env.PLUGIN_SECRET ?? '' };
     return withCredits(this);
@@ -134,23 +135,23 @@ export class CmsClient extends BaseCmsClient {
   }
 
   /**
-   * Server-side bulk soft-delete of a related collection (CMS `DELETE
-   * /pages/children`). Trashes the work in the CMS Worker — no child ids stream
+   * Server-side bulk soft-delete of a related collection (CMS `POST
+   * /pages/delete-children`). Trashes the work in the CMS Worker — no child ids stream
    * back to the plugin — and repeats while the host reports more remain.
    * Returns the total trashed.
    */
   async deleteChildren(selector: CollectionSelector, pageType: string): Promise<number> {
     let total = 0;
     for (;;) {
-      const response = await globalThis.fetch(`${this.link.base}/__cms/pages/children`, {
+      const response = await signedCmsFetch(this.link.secret, `${this.link.base}/__cms/pages/delete-children`, {
         redirect: 'manual',
-        method: 'DELETE',
+        method: 'POST',
         headers: this.linkHeaders({ 'content-type': 'application/json' }),
         body: JSON.stringify({ ...selectorFields(selector), page_type: pageType }),
       });
       if (!response.ok) {
         const code = await response.text().then((text) => text.trim().slice(0, 160) || 'error').catch(() => 'error');
-        throw new CmsApiError(response.status, code, 'DELETE', '/pages/children');
+        throw new CmsApiError(response.status, code, 'POST', '/pages/delete-children');
       }
       const result = await response.json() as { trashed: number; done: boolean };
       total += result.trashed;
@@ -160,7 +161,7 @@ export class CmsClient extends BaseCmsClient {
     return total;
   }
 
-  private withActingUser(init?: RequestInit): RequestInit {
+  private actingRequestInit(init?: RequestInit): RequestInit {
     if (!this.actingUserId) return init ?? {};
     const headers = new Headers(init?.headers);
     for (const [name, value] of Object.entries(this.viewerHeaders)) headers.set(name, value);
@@ -172,7 +173,6 @@ export class CmsClient extends BaseCmsClient {
   /** Auth + attribution headers for this class's own raw /__cms fetches. */
   private linkHeaders(extra: Record<string, string> = {}): Record<string, string> {
     return {
-      'x-plugin-secret': this.link.secret,
       'x-plugin-id': PLUGIN_ID,
       ...this.viewerHeaders,
       ...extra,

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import worker from '../src/index';
+import worker from './signed-worker';
 import MANIFEST from '../src/manifest.json';
 import { renderView } from '../src/templates/liquid';
 
@@ -34,7 +34,7 @@ beforeEach(() => {
     const url = new URL(input);
     headers.push(new Headers(init?.headers));
     if (init?.method === 'PUT') saved = JSON.parse(String(init.body));
-    if (init?.method === 'DELETE') return Response.json({ trashed: 0, done: true });
+    if (init?.method === 'DELETE' || (init?.method === 'POST' && url.pathname === '/__cms/pages/delete-children')) return Response.json({ trashed: 0, done: true });
     if (url.pathname === '/__cms/pages/1') return Response.json({ page: WEDDING });
     if (url.pathname === '/__cms/pages/2') return Response.json({ page: stored });
     const pages = url.searchParams.get('page_type') === 'wedding_member' ? [stored] : [];

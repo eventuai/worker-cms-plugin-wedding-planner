@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearTenantCache } from '@lionrockjs/worker-cms-plugin';
-import worker from '../src/index';
+import worker from './signed-worker';
 import { renderView } from '../src/templates/liquid';
 import { daysUntil, monthMinus } from '../src/cms';
 
@@ -155,7 +155,7 @@ function cmsStub() {
       return Response.json({ created, errors: [] });
     }
 
-    if (url.pathname === '/__cms/pages/children' && method === 'DELETE') {
+    if (url.pathname === '/__cms/pages/delete-children' && method === 'POST') {
       const key = body.pointer_key as string;
       const value = body.pointer_value as string;
       const type = body.page_type as string;
