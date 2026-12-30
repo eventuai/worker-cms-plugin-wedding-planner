@@ -205,7 +205,7 @@
         "delete_task": "刪除此事項"
       },
       "team": {
-        "needs_approval": "姓名及聯絡資料已隱藏。請管理員在「外掛程式 → Wedding Planner → 頁面類型」為 wedding_member 批准「查看真實姓名及聯絡資料」。",
+        "needs_approval": "姓名及聯絡資料已隱藏。請管理員在「外掛程式 → Wedding Planner → 頁面類型」為 wedding_member 批准「查看個人資料（PII 及 SPI）」。",
         "title": "婚禮團隊",
         "subtitle": "為每人設定清晰的籌備角色、責任範圍及獲指派事項。",
         "new_member": "新增團隊成員",

@@ -30,7 +30,7 @@ fallback for local development.
 ### Team members' names and contact details
 
 The CMS hides team members' names, emails and phone numbers from plugins. To show
-them, approve **See real names and contact details** for `wedding_member` under
+them, approve **See personal data (PII and SPI)** for `wedding_member` under
 **Plugins → Wedding Planner → Page types**, and give `pii:reveal` to the staff who
 should see them.
 
